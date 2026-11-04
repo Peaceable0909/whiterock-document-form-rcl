@@ -2030,6 +2030,7 @@
                     </option>
                     <option value="ysj">York St John University</option>
                     <option value="bpp">BPP University</option>
+                    <option value="shinawatra_thailand">Shinawatra University (Thailand)</option>
                   
                       </select>
                     </div>
@@ -3049,6 +3050,86 @@
             ],
           },
         ],
+        shinawatra_thailand: [
+          {
+            group: "Bachelor Programs",
+            items: [
+              { label: "Accounting and Finance", value: "Bachelor Programs — Accounting and Finance" },
+              { label: "Human Resources Management", value: "Bachelor Programs — Human Resources Management" },
+              { label: "Logistics and Supply Chain Management", value: "Bachelor Programs — Logistics and Supply Chain Management" },
+              { label: "Pre-Education", value: "Bachelor Programs — Pre-Education" },
+              { label: "Nursing Science", value: "Bachelor Programs — Nursing Science" },
+              { label: "Digital Art", value: "Bachelor Programs — Digital Art" },
+              { label: "New Energy Engineering", value: "Bachelor Programs — New Energy Engineering" },
+              { label: "Aesthetic Business Management", value: "Bachelor Programs — Aesthetic Business Management" },
+              { label: "Marketing", value: "Bachelor Programs — Marketing" },
+              { label: "Information Management and Information System", value: "Bachelor Programs — Information Management and Information System" },
+              { label: "Education Management", value: "Bachelor Programs — Education Management" },
+              { label: "Health and Aesthetic Service Business Management", value: "Bachelor Programs — Health and Aesthetic Service Business Management" },
+              { label: "Arts and Design", value: "Bachelor Programs — Arts and Design" },
+              { label: "Product Design", value: "Bachelor Programs — Product Design" },
+              { label: "Engineering Management", value: "Bachelor Programs — Engineering Management" },
+              { label: "Computer Science and Technology", value: "Bachelor Programs — Computer Science and Technology" },
+              { label: "Management", value: "Bachelor Programs — Management" },
+              { label: "Mechanical Engineering", value: "Bachelor Programs — Mechanical Engineering" },
+              { label: "Physical Education", value: "Bachelor Programs — Physical Education" },
+              { label: "Traditional Chinese Medicine", value: "Bachelor Programs — Traditional Chinese Medicine" },
+              { label: "Dance Performance", value: "Bachelor Programs — Dance Performance" },
+              { label: "Music Education", value: "Bachelor Programs — Music Education" },
+              { label: "Oriental Music and Performing Arts", value: "Bachelor Programs — Oriental Music and Performing Arts" },
+              { label: "Others", value: "Bachelor Programs — Others" },
+            ],
+          },
+          {
+            group: "Master Programs",
+            items: [
+              { label: "Management", value: "Master Programs — Management" },
+              { label: "Engineering Management", value: "Master Programs — Engineering Management" },
+              { label: "Physical Education and Sport Management", value: "Master Programs — Physical Education and Sport Management" },
+              { label: "Psychology", value: "Master Programs — Psychology" },
+              { label: "Journalism and Communication", value: "Master Programs — Journalism and Communication" },
+              { label: "Educational Administration", value: "Master Programs — Educational Administration" },
+              { label: "Nursing Administration", value: "Master Programs — Nursing Administration" },
+              { label: "Others", value: "Master Programs — Others" },
+              { label: "Information Resource Management", value: "Master Programs — Information Resource Management" },
+              { label: "Music", value: "Master Programs — Music" },
+              { label: "Arts Performance Communication", value: "Master Programs — Arts Performance Communication" },
+              { label: "Artificial Intelligence and Network Security", value: "Master Programs — Artificial Intelligence and Network Security" },
+              { label: "International Chinese Language Education", value: "Master Programs — International Chinese Language Education" },
+              { label: "English Language Education", value: "Master Programs — English Language Education" },
+              { label: "Gerontology and Health Technologies", value: "Master Programs — Gerontology and Health Technologies" },
+              { label: "Economics", value: "Master Programs — Economics" },
+              { label: "Education", value: "Master Programs — Education" },
+              { label: "Fine Arts", value: "Master Programs — Fine Arts" },
+              { label: "Fine Arts and Design", value: "Master Programs — Fine Arts and Design" },
+              { label: "Public Health", value: "Master Programs — Public Health" },
+              { label: "Dance Education", value: "Master Programs — Dance Education" },
+              { label: "Electrical Engineering", value: "Master Programs — Electrical Engineering" },
+            ],
+          },
+          {
+            group: "Doctoral Programs",
+            items: [
+              { label: "Management", value: "Doctoral Programs — Management" },
+              { label: "Arts Performance Communication", value: "Doctoral Programs — Arts Performance Communication" },
+              { label: "Music Education", value: "Doctoral Programs — Music Education" },
+              { label: "Physical Education and Sport Management", value: "Doctoral Programs — Physical Education and Sport Management" },
+              { label: "English Language Education", value: "Doctoral Programs — English Language Education" },
+              { label: "International Chinese Language Education", value: "Doctoral Programs — International Chinese Language Education" },
+              { label: "Education", value: "Doctoral Programs — Education" },
+              { label: "Economics", value: "Doctoral Programs — Economics" },
+              { label: "Artificial Intelligence and Network Security", value: "Doctoral Programs — Artificial Intelligence and Network Security" },
+              { label: "Gerontology and Health Technologies", value: "Doctoral Programs — Gerontology and Health Technologies" },
+              { label: "Educational Administration", value: "Doctoral Programs — Educational Administration" },
+              { label: "Others", value: "Doctoral Programs — Others" },
+              { label: "Fine Arts and Design", value: "Doctoral Programs — Fine Arts and Design" },
+              { label: "Psychology", value: "Doctoral Programs — Psychology" },
+              { label: "New Normal Public Health", value: "Doctoral Programs — New Normal Public Health" },
+              { label: "Journalism and Communication", value: "Doctoral Programs — Journalism and Communication" },
+              { label: "Dance Education", value: "Doctoral Programs — Dance Education" },
+            ],
+          },
+        ],
       };
 
       function onSchoolChange() {
@@ -3067,7 +3148,8 @@
           og.label = g.group;
           g.items.forEach((item) => {
             const o = document.createElement("option");
-            o.textContent = item;
+            o.textContent = typeof item === "string" ? item : item.label;
+            if (typeof item !== "string") o.value = item.value;
             og.appendChild(o);
           });
           sel.appendChild(og);
