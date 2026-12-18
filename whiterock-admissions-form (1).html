@@ -413,7 +413,7 @@ function removeFile(id){
   renderFileList();updateProgress();
 }
 
-const DOC_TYPES=['BSc Certificate','HND Certificate','WAEC / NECO Certificate','BSc Transcript','HND Transcript','CV','WAEC / NECO Scratch Card','Passport Data Page','Affidavit'];
+const DOC_TYPES=['BSc Certificate','HND Certificate','WAEC Certificate','NECO Certificate','BSc Transcript','HND Transcript','CV','WAEC Scratch Card','NECO Scratch Card','Passport Data Page','Affidavit'];
 
 function setDocType(id,val){
   const f=files.find(x=>x.id===id);if(f)f.docType=val;
