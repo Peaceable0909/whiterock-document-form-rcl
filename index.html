@@ -608,6 +608,14 @@
         height: 46px;
         font-size: 15.5px;
       }
+      .fi-type .fi-other {
+        height: 46px;
+        margin-top: 10px;
+        font-size: 15.5px;
+      }
+      .fi-type .fi-other[hidden] {
+        display: none;
+      }
       select.unlabelled {
         border-color: var(--amber-line);
         background-color: #fffdf8;
@@ -2353,19 +2361,47 @@
         "Other",
       ];
 
+      // The label a file is sent under. "Other" counts only once the student has typed the name.
+      function docLabel(f) {
+        if (f.docType !== "Other") return f.docType || "";
+        return (f.docOther || "").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+      }
+
       function setDocType(id, val) {
         const f = files.find((x) => x.id === id);
         if (f) f.docType = val;
+        const label = f ? docLabel(f) : val;
         const sel = $("dtype-" + id);
         if (sel) sel.className = val ? "labelled" : "unlabelled";
+        const other = $("dother-" + id);
+        if (other) {
+          const isOther = val === "Other";
+          other.hidden = !isOther;
+          other.required = isOther;
+          if (isOther) other.focus();
+        }
         const card = $("fitem-" + id);
         if (card) {
-          card.classList.toggle("done", !!val);
-          if (val) {
+          card.classList.toggle("done", !!label);
+          if (label) {
             card.classList.remove("needs");
             card.classList.add("just");
             setTimeout(() => card.classList.remove("just"), 700);
           }
+        }
+        updateFileSummary();
+        updateProgress();
+      }
+
+      function setDocOther(id, val) {
+        const f = files.find((x) => x.id === id);
+        if (!f) return;
+        f.docOther = val;
+        const done = !!docLabel(f);
+        const card = $("fitem-" + id);
+        if (card) {
+          card.classList.toggle("done", done);
+          if (done) card.classList.remove("needs");
         }
         updateFileSummary();
         updateProgress();
@@ -2406,7 +2442,7 @@
             (t) => `<option value="${t}"${t === selVal ? " selected" : ""}>${t}</option>`,
           ).join("");
           const div = document.createElement("div");
-          div.className = "fitem" + (f.fresh ? " fresh" : "") + (selVal ? " done" : "");
+          div.className = "fitem" + (f.fresh ? " fresh" : "") + (docLabel(f) ? " done" : "");
           if (f.fresh) div.style.setProperty("--i", String(fresh++));
           f.fresh = false;
           div.id = "fitem-" + f.id;
@@ -2422,6 +2458,7 @@
                   <option value="" disabled${selVal ? "" : " selected"}>Choose a type</option>
                   ${opts}
                 </select>
+                <input type="text" id="dother-${f.id}" class="fi-other" maxlength="60" placeholder="Type the name of this document" aria-label="Type the name of this document" autocomplete="off" value="${esc(f.docOther || "")}"${selVal === "Other" ? " required" : " hidden"} oninput="setDocOther(${f.id}, this.value)" />
               </label>
             </div>
             <div class="fi-acts">
@@ -2442,7 +2479,7 @@
           return;
         }
         const n = files.length,
-          un = files.filter((f) => !f.docType).length;
+          un = files.filter((f) => !docLabel(f)).length;
         el.dataset.state = un ? "warn" : "ok";
         el.innerHTML =
           `<b>${n} ${n === 1 ? "file" : "files"} added.</b> ` +
@@ -2515,7 +2552,7 @@
             return el && el.value.trim();
           }).length + (counselorReady ? 1 : 0);
         const hasFiles = files.length > 0;
-        const unlabelled = files.filter((f) => !f.docType).length;
+        const unlabelled = files.filter((f) => !docLabel(f)).length;
         const allLabelled = hasFiles && unlabelled === 0;
         const pct = (filled / 7) * 50 + (hasFiles ? 25 : 0) + (allLabelled ? 25 : 0);
         setPct(pct);
@@ -2687,12 +2724,13 @@
           dz.focus({ preventScroll: true });
           return;
         }
-        const unlabelled = files.filter((f) => !f.docType);
+        const unlabelled = files.filter((f) => !docLabel(f));
         if (unlabelled.length > 0) {
           const n = unlabelled.length;
           showToast(`Choose what each file is. ${n} still ${n === 1 ? "needs" : "need"} a type.`, "err");
           unlabelled.forEach((f) => $("fitem-" + f.id)?.classList.add("needs"));
-          const first = $("dtype-" + unlabelled[0].id);
+          const u0 = unlabelled[0];
+          const first = $(u0.docType === "Other" ? "dother-" + u0.id : "dtype-" + u0.id);
           if (first) {
             first.scrollIntoView({ block: "center" });
             first.focus({ preventScroll: true });
@@ -2752,8 +2790,8 @@
               .trim()
               .replace(/[^a-zA-Z0-9 ]/g, "")
               .trim();
-            const docLabel = f.docType || f.file.name.replace(/\.[^.]+$/, "");
-            const safeName = `${studentFirst} - ${docLabel}.pdf`;
+            const label = docLabel(f) || f.file.name.replace(/\.[^.]+$/, "");
+            const safeName = `${studentFirst} - ${label}.pdf`;
             converted.push({ name: safeName, base64: b64 });
           }
           setProc(1, "ok");
