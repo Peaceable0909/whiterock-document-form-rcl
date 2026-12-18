@@ -14,6 +14,7 @@ The page students use to send their application documents to WhiteRock Education
 - **Where it posts.** One `POST` to `SCRIPT_URL` (the Apps Script web app) with a `FormData` field `data` holding JSON. It is sent once and never repeated: the script has already made the Drive folder, the sheet row and the email by the time it answers, so a second request would double them. The page does not read the answer.
 - **The JSON keys, in this order:** `name, email, phone, country, city, gender, dob, age, counselor, applicationStatus, notes, source, school, program, files`. `files` is a list of `{ name, base64 }`, every file as a PDF, named `<Student name> - <document type>.pdf`.
 - **The document types** (`DOC_TYPES`) end up in file names, and the portal matches on them. The spellings (including `REFRENCE`) are part of that contract.
+- **"Other" document type.** Choosing `Other` opens a text box for the student to type the document name, which is required before sending. The typed name (with `/ \ : * ? " < > |` removed) replaces `Other` in the file name, so the portal will not match it to a known type.
 - **School names** are the visible text of the school options, for example `Regent College London (RCL)`.
 - **Lead source.** The answer to "How did you hear about WhiteRock?" is sent as `source` and as `Lead source: Instagram` in `notes`. A link ending in `?src=instagram` pre-selects it (`prefillLeadSource`).
 - **Counselor.** "I don't have a counselor yet" means no owner yet; the portal treats it as such.
