@@ -22,7 +22,9 @@ The page students use to send their application documents to WhiteRock Education
 ## How it works
 
 - The helper libraries (jsPDF, mammoth, pdf.js, from cdnjs) load only when a file needs them, so the page itself shows straight away. A download that has not finished after 30 seconds ends with a clear message instead of an endless spinner.
-- PDFs are sent as they are. Images, `.docx` and `.txt` are turned into PDFs in the browser. Word `.doc`, RTF, PowerPoint and Excel files are read as plain text, which does not give a readable PDF, so the page warns the student to send a PDF instead.
+- PDFs are sent as they are. Images, `.docx` and `.txt` are turned into PDFs in the browser. A `.docx` is drawn the way Word shows it (docx-preview + html2canvas, from jsDelivr and cdnjs), page by page, so layout, tables and pictures survive. The PDF is made of page images, so its text cannot be selected. If a `.docx` cannot be drawn, its plain text is sent instead. Where Word did not record its page breaks, the page is cut into page-sized pieces at a blank line.
+- Word `.doc`, RTF, PowerPoint and Excel files are refused with a message asking the student to save as PDF or `.docx`. Reading them as text produced scrambled, damaged PDFs.
+- **Add more pages.** Each document has an "Add more pages" button. The extra files (PDF, image, `.docx`, `.txt`) are converted and joined after the first file into one PDF (pdf-lib), so the portal still gets one file per document, named as before.
 - Progress (the side steps, the ring in the seal and the thin line across the top) follows the same seven required answers plus whether every file has a type.
 - The page says only that WhiteRock has received the documents. It does not mention Google Drive or the email address, on purpose.
 - Everything that moves uses `transform` and `opacity`, and `prefers-reduced-motion` switches all of it off (the confetti, the bursts and the count-ups included). Keep it that way when adding more.

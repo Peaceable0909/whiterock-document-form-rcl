@@ -616,6 +616,58 @@
       .fi-type .fi-other[hidden] {
         display: none;
       }
+      .fi-more {
+        margin-top: 12px;
+      }
+      .btn-more {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 8px 14px;
+        border: 1.5px dashed var(--line2);
+        border-radius: 12px;
+        background: #fff;
+        color: var(--blue);
+        font: 600 14px var(--body);
+        cursor: pointer;
+      }
+      .btn-more:hover,
+      .btn-more:focus-visible {
+        border-color: var(--blue);
+        background: var(--blue-soft);
+      }
+      .fi-more small {
+        display: block;
+        margin-top: 6px;
+        font: 400 12.5px/1.45 var(--body);
+        color: var(--faint);
+      }
+      .fi-extras {
+        list-style: none;
+        margin: 10px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+      .fi-extras li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 6px 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--tint);
+        font: 500 13px var(--body);
+        color: var(--text);
+      }
+      .fi-extras li > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       select.unlabelled {
         border-color: var(--amber-line);
         background-color: #fffdf8;
@@ -2118,6 +2170,8 @@
                     onchange="onFileInputChange(this)"
                   />
 
+                  <input type="file" id="moreInput" multiple style="display: none" onchange="onMoreInputChange(this)" />
+
                   <div class="dz" id="dz" role="button" tabindex="0" aria-label="Add documents. Choose files from your device, or drag them here.">
                     <div class="dz-ic" aria-hidden="true">
                       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
@@ -2257,9 +2311,34 @@
           "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
           () => window.pdfjsLib,
         ],
+        // joins a document's extra pages into one PDF
+        pdflib: [
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
+          () => window.PDFLib,
+        ],
+        // these three draw a Word file the way Word shows it, page by page
+        jszip: [
+          "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+          () => window.JSZip,
+        ],
+        docxpreview: [
+          "https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js",
+          () => window.docx,
+        ],
+        html2canvas: [
+          "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
+          () => window.html2canvas,
+        ],
       };
       const libLoads = {};
+      // a helper that needs another one to be there first
+      const LIB_NEEDS = { docxpreview: ["jszip"] };
       function loadLib(name) {
+        const needs = LIB_NEEDS[name];
+        if (!needs) return loadLibNow(name);
+        return Promise.all(needs.map(loadLib)).then(() => loadLibNow(name));
+      }
+      function loadLibNow(name) {
         const [src, ready] = LIBS[name];
         if (ready()) return Promise.resolve();
         if (!libLoads[name]) {
@@ -2315,22 +2394,79 @@
         xls: "sheet",
         xlsx: "sheet",
       };
-      // Formats the page can turn into a readable PDF itself.
+      // Formats the page can turn into a readable PDF itself. Anything else is refused,
+      // because turning it into text gives a scrambled, damaged PDF.
       const CONVERTS_WELL = ["pdf", "jpg", "jpeg", "png", "gif", "bmp", "webp", "docx", "txt"];
+      const MORE_PAGES_ACCEPT = "." + CONVERTS_WELL.join(",.");
+
+      // Returns the files that can be sent; tells the student about the ones that cannot.
+      function keepSupported(list) {
+        const kept = [],
+          refused = [];
+        Array.from(list).forEach((f) => {
+          if (CONVERTS_WELL.includes(getExt(f.name))) kept.push(f);
+          else refused.push(f.name);
+        });
+        if (refused.length) {
+          const n = refused.length;
+          showToast(
+            `${n === 1 ? refused[0] : n + " files"} could not be added. Open ${n === 1 ? "it" : "them"} and save as PDF (or .docx), then add ${n === 1 ? "it" : "them"} again.`,
+            "err",
+          );
+        }
+        return kept;
+      }
 
       function getExt(name) {
         return (name.split(".").pop() || "").toLowerCase();
       }
 
       function addFiles(newFiles) {
-        Array.from(newFiles).forEach((f) => {
+        keepSupported(newFiles).forEach((f) => {
           const ext = getExt(f.name);
           const type = EXT_TYPE[ext] || "other";
-          files.push({ id: nextId++, file: f, ext, type, fresh: true });
-          // start fetching the converter this file will need while the student carries on
-          if (ext === "docx") loadLib("mammoth").catch(() => {});
-          if (ext !== "pdf") loadLib("jspdf").catch(() => {});
+          files.push({ id: nextId++, file: f, ext, type, fresh: true, extras: [] });
+          preloadFor(ext);
         });
+        renderFileList();
+        updateProgress();
+      }
+
+      // start fetching the converter a file will need while the student carries on
+      function preloadFor(ext) {
+        if (ext === "docx") ["jszip", "docxpreview", "html2canvas", "mammoth"].forEach((n) => loadLib(n).catch(() => {}));
+        if (ext !== "pdf") loadLib("jspdf").catch(() => {});
+      }
+
+      // ── MORE PAGES FOR ONE DOCUMENT ───────────────────────────
+      let morePagesFor = null;
+      function addMorePages(id) {
+        morePagesFor = id;
+        const input = $("moreInput");
+        input.accept = MORE_PAGES_ACCEPT;
+        input.click();
+      }
+      function onMoreInputChange(input) {
+        const f = files.find((x) => x.id === morePagesFor);
+        if (f) {
+          const added = keepSupported(input.files).map((file) => {
+            const ext = getExt(file.name);
+            preloadFor(ext);
+            return { id: nextId++, file, ext };
+          });
+          if (added.length) {
+            f.extras.push(...added);
+            loadLib("pdflib").catch(() => {});
+            renderFileList();
+            updateProgress();
+          }
+        }
+        input.value = "";
+      }
+      function removeExtra(id, eid) {
+        const f = files.find((x) => x.id === id);
+        if (!f) return;
+        f.extras = f.extras.filter((e) => e.id !== eid);
         renderFileList();
         updateProgress();
       }
@@ -2460,6 +2596,23 @@
                 </select>
                 <input type="text" id="dother-${f.id}" class="fi-other" maxlength="60" placeholder="Type the name of this document" aria-label="Type the name of this document" autocomplete="off" value="${esc(f.docOther || "")}"${selVal === "Other" ? " required" : " hidden"} oninput="setDocOther(${f.id}, this.value)" />
               </label>
+              <div class="fi-more">
+                <button type="button" class="btn-more" onclick="addMorePages(${f.id})">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  Add more pages
+                </button>
+                <small>Does this document have more pages, like the second page of a passport? Add them here and they are joined into one PDF.</small>
+                ${
+                  f.extras.length
+                    ? `<ol class="fi-extras">${f.extras
+                        .map(
+                          (e, i) =>
+                            `<li><span>Page ${i + 2} onwards · ${esc(e.file.name)}</span><button type="button" class="ibtn danger" onclick="removeExtra(${f.id}, ${e.id})" title="Remove"><span class="sr">Remove ${esc(e.file.name)}</span>${ICON_X}</button></li>`,
+                        )
+                        .join("")}</ol>`
+                    : ""
+                }
+              </div>
             </div>
             <div class="fi-acts">
               <button type="button" class="ibtn" id="pbtn-${f.id}" onclick="togglePreview(${f.id})" title="Preview" aria-expanded="false" aria-controls="preview-${f.id}">${ICON_EYE}<span class="sr">Preview ${esc(f.file.name)}</span></button>
@@ -2587,10 +2740,32 @@
         if (["jpg", "jpeg", "png", "gif", "bmp", "webp"].includes(ext))
           return imgToPDF(file, jsPDF, ext);
         if (ext === "docx") {
-          await loadLib("mammoth");
-          return docxToPDF(file, jsPDF);
+          try {
+            return await docxToPDF(file, jsPDF);
+          } catch (err) {
+            // could not draw it the way Word does: send the text rather than nothing
+            await loadLib("mammoth");
+            return docxTextToPDF(file, jsPDF);
+          }
         }
         return textToPDF(file, jsPDF);
+      }
+
+      // The main file plus any extra pages, as one PDF (base64).
+      async function documentToPDFBase64(f) {
+        const first = await toPDFBase64(f);
+        if (!f.extras || !f.extras.length) return first;
+        const parts = [first];
+        for (const e of f.extras) parts.push(await toPDFBase64(e));
+        await loadLib("pdflib");
+        const { PDFDocument } = window.PDFLib;
+        const out = await PDFDocument.create();
+        for (const b64 of parts) {
+          const src = await PDFDocument.load(b64, { ignoreEncryption: true });
+          const pages = await out.copyPages(src, src.getPageIndices());
+          pages.forEach((pg) => out.addPage(pg));
+        }
+        return out.saveAsBase64();
       }
 
       function readBase64(file) {
@@ -2633,7 +2808,98 @@
         });
       }
 
-      function docxToPDF(file, jsPDF) {
+      // Draws the Word file the way Word shows it (layout, tables, pictures, fonts sizes),
+      // one A4/Letter page at a time, so nothing is lost or scrambled.
+      async function docxToPDF(file, jsPDF) {
+        await Promise.all([loadLib("jszip"), loadLib("html2canvas")]);
+        await loadLib("docxpreview");
+        const host = document.createElement("div");
+        host.setAttribute("aria-hidden", "true");
+        host.style.cssText = "position:absolute;left:0;top:0;z-index:-1;pointer-events:none;background:#fff";
+        document.body.appendChild(host);
+        try {
+          await window.docx.renderAsync(await file.arrayBuffer(), host, null, {
+            inWrapper: false,
+            breakPages: true,
+            ignoreLastRenderedPageBreak: false,
+            renderHeaders: true,
+            renderFooters: true,
+            useBase64URL: true,
+          });
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          await new Promise((r) => setTimeout(r, 150)); // let pictures settle
+          const sections = Array.from(host.querySelectorAll("section.docx"));
+          if (!sections.length) throw new Error("nothing to draw");
+          const SCALE = 2;
+          let doc = null;
+          const addPage = (canvas, w, h) => {
+            const pw = w * 0.75,
+              ph = h * 0.75; // CSS px to PDF points
+            const orient = pw > ph ? "landscape" : "portrait";
+            if (!doc) doc = new jsPDF({ unit: "pt", format: [pw, ph], orientation: orient });
+            else doc.addPage([pw, ph], orient);
+            doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pw, ph);
+          };
+          for (const sec of sections) {
+            const w = sec.offsetWidth,
+              h = sec.offsetHeight;
+            if (!w || !h) continue;
+            const cs = getComputedStyle(sec);
+            const pageH = parseFloat(cs.minHeight) || Math.round(w * 1.4142);
+            const full = await window.html2canvas(sec, {
+              scale: SCALE,
+              backgroundColor: "#ffffff",
+              useCORS: true,
+              logging: false,
+            });
+            if (h <= pageH * 1.03) {
+              addPage(full, w, h);
+              continue;
+            }
+            // Word did not say where its pages end, so cut the long page into page-sized pieces,
+            // at a blank line so no line of text is split, and keep a margin on every page.
+            const margin = Math.min(Math.max(parseFloat(cs.paddingTop) || 48, 36), 96);
+            const padB = Math.min(parseFloat(cs.paddingBottom) || margin, margin);
+            const bodyH = pageH - margin * 2;
+            const ctx = full.getContext("2d", { willReadFrequently: true });
+            const isBlank = (yPx) => {
+              const row = ctx.getImageData(0, yPx, full.width, 1).data;
+              for (let i = 0; i < row.length; i += 16) {
+                if (row[i] < 245 || row[i + 1] < 245 || row[i + 2] < 245) return false;
+              }
+              return true;
+            };
+            const end = Math.round((h - padB) * SCALE);
+            let y = Math.round(margin * SCALE);
+            while (y < end - 2) {
+              let cut = Math.min(y + Math.round(bodyH * SCALE), end);
+              if (cut < end) {
+                for (let t = cut; t > y + (cut - y) * 0.6; t--) {
+                  if (isBlank(t)) {
+                    cut = t;
+                    break;
+                  }
+                }
+              }
+              const pageCanvas = document.createElement("canvas");
+              pageCanvas.width = full.width;
+              pageCanvas.height = Math.round(pageH * SCALE);
+              const pctx = pageCanvas.getContext("2d");
+              pctx.fillStyle = "#fff";
+              pctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+              pctx.drawImage(full, 0, y, full.width, cut - y, 0, Math.round(margin * SCALE), full.width, cut - y);
+              addPage(pageCanvas, w, pageH);
+              y = cut;
+            }
+          }
+          if (!doc) throw new Error("no pages");
+          return doc.output("datauristring").split(",")[1];
+        } finally {
+          host.remove();
+        }
+      }
+
+      function docxTextToPDF(file, jsPDF) {
         return new Promise((res, rej) => {
           const r = new FileReader();
           r.onload = async (e) => {
@@ -2785,7 +3051,7 @@
         try {
           setProc(1, "on");
           for (const f of files) {
-            const b64 = await toPDFBase64(f);
+            const b64 = await documentToPDFBase64(f);
             const studentFirst = params.name
               .trim()
               .replace(/[^a-zA-Z0-9 ]/g, "")
